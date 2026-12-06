@@ -249,11 +249,6 @@ function lr134SyncMorningPlaces(){
 function render(){
 lr140RepairAll();
 if(lr134SyncMorningPlaces())save();
-// Always normalize the visible chronological order, including records restored from backup.
-// Preserve each activity object, reservation reference and incoming route metadata.
-const priorOrder=activities.map(a=>a.id).join('|');
-activities.sort((a,b)=>a.date.localeCompare(b.date)||toM(a.start)-toM(b.start));
-if(priorOrder!==activities.map(a=>a.id).join('|'))save();
 let dates=[...new Set(activities.map(a=>a.date))].sort();if(!dates.includes(date))date=dates[0];$('days').innerHTML=dates.map(d=>{let dt=new Date(d+'T12:00:00');return `<button class="day ${date===d?'active':''}" onclick="date='${d}';render()"><span>${['일','월','화','수','목','금','토'][dt.getDay()]}</span><b>${dt.getDate()}</b></button>`}).join('');$('dateTitle').textContent=new Date(date+'T12:00:00').toLocaleDateString('ko-KR',{month:'long',day:'numeric',weekday:'long'});let arr=dayItems(),tasks=arr.filter(a=>!a.route),finished=tasks.filter(a=>a.done).length;$('daySummary').textContent=arr.length+'개 일정';$('doneText').textContent=finished+' / '+tasks.length+' 완료';$('progressBar').style.width=(tasks.length?finished/tasks.length*100:0)+'%';$('editButton').textContent=edit?'✓ 변경 저장':'✎ 순서 편집';$('cancelEditButton').style.display=edit?'inline-block':'none';const conflicts=arr.filter(a=>a.fixed&&a.conflict).sort((a,b)=>toM(a.start)-toM(b.start));$('conflictBanner').innerHTML=conflicts.length?`<div class="conflict-list"><button class="conflict-heading" onclick="toggleConflictList()"><span>⚠ 예약시간 충돌 ${conflicts.length}건</span><span>${conflictExpanded?'⌃':'⌄'}</span></button>${conflictExpanded?`<div class="muted" style="padding:8px 4px">충돌 항목을 선택하면 해당 일정으로 이동합니다.</div>${conflicts.map(a=>`<button class="conflict-item" onclick="jumpToConflict('${a.id}')"><span><b>🔒 ${esc(a.name)}</b><small>예약 ${esc(a.start)} · 예상 도착 ${fmt(toM(a.start)+a.lateBy)} · ${a.lateBy}분 지연</small></span><span>›</span></button>`).join('')}`:''}</div>`:'';$('entries').innerHTML=arr.map((a,i)=>{const c=cat(a.category),finish=a.done?'finished':'';const circle=`<div class="rail"><div class="circle" style="background:${c.bg}">${simpleIcon(a.category)}</div><div class="line"></div></div>`;const leg=i&&!lr13IsTravel(a)&&!lr13IsTravel(arr[i-1])?legBetween(arr[i-1],a):null;const gap=leg&&leg.duration!=null&&!leg.needsReview&&!leg.estimated?Math.max(0,toM(a.start||'00:00')-(toM(arr[i-1].start||'00:00')+(Number(arr[i-1].duration)||0)+leg.duration)):0;const gapCard=gap>=10?`<button class="gap-block" onclick="addInGap('${arr[i-1].id}','${a.id}')"><b>◷ 여유시간 ${gap}분 · ＋ 일정 추가</b><small>${fmt(toM(arr[i-1].start||'00:00')+(Number(arr[i-1].duration)||0)+(leg.duration??0))}–${esc(a.start)} · 탭해서 이 사이에 일정 추가</small></button>`:'';const route=leg&&a.incomingRoute?.deleted?`<button class="lr136-add-leg" onclick="openLeg('${a.id}')">＋ 이동 구간 추가</button>`:leg?`<div class="entry"><div class="rail"><div class="route-icon">${simpleIcon('이동')}</div><div class="line"></div></div><div class="routecard ${leg.estimated||leg.needsReview||a.incomingRoute?.legacy?'route-review':''} ${leg.noTravel?'no-travel':''}" onclick="openLeg('${a.id}')"><div class="grow"><div class="name">${leg.noTravel?'이동 없음 · 0분':'이동 · '+(leg.duration!==null?leg.duration+'분':'시간 미입력')}</div><div class="desc">${leg.noTravel?'탭하여 이동수단 다시 설정':(leg.estimated||leg.needsReview||a.incomingRoute?.legacy)?'⚠ 이동경로 재확인 필요 · 탭하여 수정':'앞뒤 Activity 연결 · '+routeModeLabel(leg.mode)+' · 이동시간 편집'}</div></div>›</div></div>`:'';return route+gapCard+`<div class="entry">${circle}<div class="card ${finish}" id="activity-${a.id}"><div class="meta"><span>${esc(a.start)}–${fmt(toM(a.start)+Number(a.duration)).split(' ')[0]}${toM(a.start)+Number(a.duration)>=1440?' +1일':''} (${Number(a.duration)||0}분) ${a.fixed?'🔒':''} ${a.conflict?'⚠️ '+a.lateBy+'분 충돌':''}</span><input class="check" type="checkbox" ${a.done?'checked':''} onchange="mark('${a.id}',this.checked)"></div><div onclick="openItem('${a.id}')" style="cursor:pointer"><div class="name">${esc(a.name)} <span style="float:right;color:#b2bbc6">›</span></div><div class="desc">${esc(a.category)} · ${esc(a.place||'장소 미지정')}</div></div>${edit?arrows(a,i,arr.length):`<button class="insert-after" onclick="event.stopPropagation();addActivity('${a.id}')">＋ 이 일정 다음에 추가</button>`}</div></div>`}).join('')||'<p class="muted">일정이 없어요.</p>';renderMap();renderCosts();renderCats()}
 function arrows(a,i,len){return `<div class="reorder" style="margin-top:9px"><button onclick="event.stopPropagation();move('${a.id}',-1)" ${i===0?'disabled':''}>↑</button><button onclick="event.stopPropagation();move('${a.id}',1)" ${i===len-1?'disabled':''}>↓</button></div>`}function move(id,dir){const before=JSON.stringify(activities),arr=dayItems(),j=arr.findIndex(a=>a.id===id)+dir;if(j<0||j>=arr.length)return;const i=activities.findIndex(a=>a.id===id),k=activities.findIndex(a=>a.id===arr[j].id);[activities[i],activities[k]]=[activities[k],activities[i]];for(const a of dayItems()){if(a.incomingRoute)a.incomingRoute={...a.incomingRoute,legacy:true}}recalc();if(!confirmConflicts(before))return;render()}function toggleEdit(){if(!edit){editSnapshot=JSON.stringify(activities);edit=true;render();return}edit=false;editSnapshot=null;save();render()}function cancelEdit(){if(!edit)return;activities=JSON.parse(editSnapshot);edit=false;editSnapshot=null;render()}function mark(id,v){activities.find(a=>a.id===id).done=v;save();render()}function showScreen(s){if($('mainBottom'))$('mainBottom').style.display=s==='map'?'none':'';document.querySelectorAll('.screen').forEach(x=>x.classList.toggle('active',x.id===s));document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('active',x.id==='tab-'+s));render()}function closeSheet(){$('overlay').classList.remove('show')}function openSheet(body){
  const sheet=$('sheet');sheet.innerHTML=body;
@@ -281,7 +276,6 @@ let itemDraftSnapshot=null;function closeItem(){const ids=['f_name','f_cat','f_d
 function addActivity(afterId=null){gapDraft=null;insertAfterId=afterId;openItem(null)}
 function addInGap(prevId,nextId){const p=activities.find(x=>x.id===prevId),n=activities.find(x=>x.id===nextId);if(!p||!n)return;const leg=legBetween(p,n);const start=toM(p.start||'09:00')+(Number(p.duration)||0)+(leg.duration??0);const free=toM(n.start||'09:00')-start;gapDraft={start:fmt(start).split(' ')[0],duration:Math.max(0,free)};insertAfterId=prevId;openSheet(`<div class="sheethead"><h2>여유시간에 일정 추가</h2><button class="close" onclick="closeSheet()">✕</button></div><p class="muted">${esc(gapDraft.start)}부터 ${free}분 여유시간</p><div class="actions"><button class="primary" onclick="openItem(null)">📍 Activity 추가</button><button class="soft" onclick="gapToTravel('${nextId}')">🚙 이동 카드</button></div><p class="hint">이동 카드는 앞뒤 Activity를 연결하는 구간을 수정하며, 장소와 경로를 확인할 수 있습니다.</p>`)}
 function gapToTravel(nextId){gapDraft=null;insertAfterId=null;openLeg(nextId)}
-function sortDayByStart(d){const positions=[];activities.forEach((a,i)=>{if(a.date===d&&!a.route)positions.push(i)});const sorted=positions.map(i=>activities[i]).sort((a,b)=>toM(a.start)-toM(b.start));positions.forEach((pos,i)=>{activities[pos]=sorted[i]});for(const a of sorted){if(a.incomingRoute)a.incomingRoute={...a.incomingRoute,needsReview:true}}}
 function insertionOptions(currentDate,chosen){const arr=activities.filter(a=>a.date===currentDate);return `<option value="">날짜의 마지막 Activity 뒤</option>`+arr.map(a=>`<option value="${a.id}" ${a.id===chosen?'selected':''}>${esc(a.start||'--:--')} · ${esc(a.name)}</option>`).join('')}
 function proposedStart(prevId,d){const arr=activities.filter(a=>a.date===d&&!a.route);const prev=arr.find(a=>a.id===prevId)||(!prevId?arr[arr.length-1]:null);if(!prev)return '09:00';const next=arr[arr.indexOf(prev)+1];const leg=next?legBetween(prev,next):null;const minutes=leg?.duration;return fmt(toM(prev.start||'09:00')+(Number(prev.duration)||0)+(minutes===null||minutes===undefined?0:Number(minutes)))}
 function onInsertChange(){const el=$('f_after');if(!el)return;const v=el.value;const arr=activities.filter(a=>a.date===$('f_date').value&&!a.route),p=arr.find(a=>a.id===v)||(!v?arr[arr.length-1]:null),n=p?arr[arr.indexOf(p)+1]:null,leg=n?legBetween(p,n):null;const t=proposedStart(v,$('f_date').value);$('f_start').value=t;updateEndPreview();const hint=$('insert_hint');if(hint)hint.textContent=p?`앞 Activity 종료 ${fmt(toM(p.start||'09:00')+(Number(p.duration)||0))} + ${leg?.duration==null?'이동시간 미확인 (0분 가정하지 않음)':`기존 구간 이동 ${leg.duration}분`} → 제안 ${t}`:'첫 Activity 시작시간을 입력해 주세요.';}
@@ -340,48 +334,74 @@ function lr138CascadeAfterEdit(original,updated){
   }
 }
 
-/* v1.1.46: validate conflicts without resetting the scheduled start times.
-   recalc() is intentionally not called after an Activity edit: it would
-   overwrite gap-aware cascading results and move manually timed entries. */
-function lr139UpdateConflicts(day){
- const items=activities.filter(x=>x.date===day&&!x.route);
- for(let i=0;i<items.length;i++){
-  const a=items[i];
-  if(i===0){a.conflict=false;a.lateBy=0;continue;}
-  const p=items[i-1];
-  const travel=legBetween(p,a).duration??0;
-  const earliest=toM(p.start||'00:00')+(Number(p.duration)||0)+travel;
-  a.lateBy=Math.max(0,earliest-toM(a.start||'00:00'));
-  a.conflict=a.lateBy>0;
- }
-}
-function lr141ShiftLater(day,id){
- const items=activities.filter(x=>x.date===day&&!x.route);
- const index=items.findIndex(x=>x.id===id);
- if(index<0)return;
- for(let i=index+1;i<items.length;i++){
-  const prev=items[i-1],next=items[i];
-  const earliest=toM(prev.start||'00:00')+(Number(prev.duration)||0)+(legBetween(prev,next).duration??0);
-  if(earliest>toM(next.start||'00:00')&&!next.fixed){
-   next.start=fmt(earliest).split(' ')[0];
-   next.lr138Shifted=true;
+function placeCardByStart(rows,card){
+ const start=lr15Minutes(card.start);
+ const originalIndex=rows.indexOf(card);
+ let target=-1;
+ let last=-1;
+ for(let i=0;i<rows.length;i++){
+  const other=rows[i];
+  if(other===card||other.date!==card.date)continue;
+  last=i;
+  const otherStart=lr15Minutes(other.start);
+  if(start!==null&&(otherStart===null||otherStart>start||
+    (otherStart===start&&originalIndex>=0&&i>originalIndex))){
+   target=i;
+   break;
   }
+ }
+ if(target<0)target=last<0?rows.length:last+1;
+ if(originalIndex>=0){
+  rows.splice(originalIndex,1);
+  if(originalIndex<target)target--;
+ }
+ rows.splice(target,0,card);
+}
+function updateDayConflicts(day,changedCard=null,offerShift=false){
+ let end=null;
+ let shiftEnd=null;
+ let shiftApproved=null;
+ for(const card of activities.filter(item=>item.date===day)){
+  let start=lr15Minutes(card.start);
+  let late=start===null||end===null?0:Math.max(0,end-start);
+  if(shiftEnd!==null){
+   if(start===null||start>=shiftEnd||card.fixed||shiftEnd>=1440){
+    shiftEnd=null;
+   }else{
+    if(shiftApproved===null){
+     shiftApproved=confirm('겹치는 뒤 일정의 시작시간을 늦출까요?\n\n확인: 뒤 일정 순연 (예약 고정시간 유지)\n취소: 시간 유지 및 충돌 표시');
+    }
+    if(shiftApproved){
+     start=shiftEnd;
+     card.start=fmt(start);
+     late=end===null?0:Math.max(0,end-start);
+    }else shiftEnd=null;
+   }
+  }
+  card.lateBy=late;
+  card.conflict=late>0;
+  const duration=card.duration;
+  if(start!==null&&duration!=null&&duration!==''&&Number.isFinite(Number(duration))){
+   const finish=start+Math.max(0,Math.ceil(Number(duration)));
+   end=end===null?finish:Math.max(end,finish);
+   if(shiftEnd!==null||(offerShift&&card===changedCard))shiftEnd=finish;
+  }else shiftEnd=null;
  }
 }
 function saveItem(id,isnew){
- const before=JSON.stringify(activities);
  const original=activities.find(x=>x.id===id);
  let a=original?{...original}:{id};
  const name=$('f_name').value.trim();
  if(!name)return alert('이름을 입력해 주세요');
  Object.assign(a,{name,category:$('f_cat').value,date:$('f_date').value,start:$('f_start').value,duration:Math.max(0,+$('f_duration').value||0),fixed:$('f_fixed').checked,place:$('f_place').value,placeUrl:$('f_place_url').value.trim(),notes:$('f_notes').value,url:$('f_url').value,cost:+$('f_cost').value||0});
  lr140RepairItem(a);
- const timeChanged=!!original&&(original.start!==a.start||Number(original.duration)!==Number(a.duration));
+ const positionChanged=!!original&&(original.start!==a.start||original.date!==a.date);
+ const timeChanged=positionChanged||!!original&&Number(original.duration)!==Number(a.duration);
  if(isnew){
   a.done=false;a.route=false;if(a.category==='이동')a.category='기타';
-  const after=$('f_after')?.value,ix=after?activities.findIndex(x=>x.id===after):-1;
+  const after=$('f_after')?.value,ix=after?activities.findIndex(x=>x.id===after&&x.date===a.date):-1;
   if(ix>=0)activities.splice(ix+1,0,a);
-  else {const pos=activities.findLastIndex(x=>x.date===a.date);activities.splice(pos+1,0,a)}
+  else placeCardByStart(activities,a);
  }else{
   activities[activities.findIndex(x=>x.id===id)]=a;
   if(original.place!==a.place){
@@ -391,20 +411,15 @@ function saveItem(id,isnew){
  }
  if(original&&original.start!==a.start)a.manualStart=true;
  else if(isnew)a.manualStart=true;
- // Do not reorder the timeline automatically when the user edits a time.
- if(timeChanged&&original.date===a.date){
-  if(confirm('이후 일정의 시작시간을 필요할 때 순연할까요?\n\n확인: 뒤 일정 순연 (예약 고정시간은 유지)\n취소: 뒤 일정 시간 유지하고 충돌 표시')){
-   lr141ShiftLater(a.date,a.id);
-  }
- }
+ if(positionChanged)placeCardByStart(activities,a);
  date=a.date;
- lr139UpdateConflicts(a.date);
- if(original&&original.date!==a.date)lr139UpdateConflicts(original.date);
+ updateDayConflicts(a.date,a,timeChanged);
+ if(original&&original.date!==a.date)updateDayConflicts(original.date);
  lr134SyncMorningPlaces();
  itemDraftSnapshot=null;closeSheet();save();render();
  if(routeReturnId){const back=routeReturnId;routeReturnId=null;openLeg(back)}
 }
-function removeItem(id){if(!confirm('이 일정을 삭제할까요?'))return;activities=activities.filter(a=>a.id!==id);save();closeSheet();render()}function openRouteMap(id){let a=activities.find(x=>x.id===id),idx=activities.indexOf(a),prev=activities.slice(0,idx).reverse().find(x=>x.date===a.date&&x.place);let origin=prev?.place||'',destination=a.place||'';if(!origin||!destination)return alert('앞뒤 Activity에 장소를 입력하면 경로를 확인할 수 있어요.');window.open('https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(destination)+'&travelmode=driving','_blank')}
+function removeItem(id){if(!confirm('이 일정을 삭제할까요?'))return;activities=activities.filter(a=>a.id!==id);updateDayConflicts(date);save();closeSheet();render()}function openRouteMap(id){let a=activities.find(x=>x.id===id),idx=activities.indexOf(a),prev=activities.slice(0,idx).reverse().find(x=>x.date===a.date&&x.place);let origin=prev?.place||'',destination=a.place||'';if(!origin||!destination)return alert('앞뒤 Activity에 장소를 입력하면 경로를 확인할 수 있어요.');window.open('https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(destination)+'&travelmode=driving','_blank')}
 function openExport(){openSheet(`<div class="sheethead"><h2>일정 HTML 내보내기</h2><button class="close" onclick="closeSheet()">✕</button></div><p class="muted">가족·동행자에게 공유할 읽기 전용 일정표를 만들어요. 예약번호·바우처·이메일 링크는 포함하지 않습니다.</p><label>공유 범위</label><label class="exportopt"><input type="radio" name="export_scope" value="day" checked> 현재 날짜만</label><label class="exportopt"><input type="radio" name="export_scope" value="all"> 전체 여행</label><label>보기 방식</label><label class="exportopt"><input type="radio" name="export_detail" value="full" checked> 상세 보기 (이동 Route·지도 포함)</label><label class="exportopt"><input type="radio" name="export_detail" value="simple"> 간단 보기 (Activity 중심)</label><label class="exportopt"><input type="checkbox" id="export_notes"> Activity 및 이동 메모 포함</label><div class="actions"><button class="soft" onclick="closeSheet()">취소</button><button class="primary" onclick="exportHtml()">HTML 파일 생성</button></div>`)}
 function exportHtml(){
  const scope=document.querySelector('input[name="export_scope"]:checked').value;
@@ -602,8 +617,8 @@ recalc=function(){
   });
   save();
 };
-function lr13Adjacent(id){
-  const a=activities.find(x=>x.id===id),arr=a?activities.filter(x=>x.date===a.date):[];
+function lr13Adjacent(id,rows=activities){
+  const a=rows.find(x=>x.id===id),arr=a?rows.filter(x=>x.date===a.date):[];
   const idx=arr.findIndex(x=>x.id===id);
   return {prev:arr.slice(0,idx).reverse().find(x=>!lr13IsTravel(x)),next:arr.slice(idx+1).find(x=>!lr13IsTravel(x))};
 }
@@ -722,29 +737,44 @@ function lr13SaveTravel(id,isNew=false){
       lr29PendingPlaces={};lr28RefreshWarning();return;
     }
   }
-  if(staged.length && !confirm('이동 카드와 함께 '+staged.length+'개 Activity의 장소도 변경할까요?\nActivity의 다른 정보는 유지됩니다.'))return;
-  const updated={name:$('t_name').value.trim()||'이동하기',date:dateValue,start:startValue,
+  const updated={...a,name:$('t_name').value.trim()||'이동하기',date:dateValue,start:startValue,
     from:$('t_from').value.trim(),to:$('t_to').value.trim(),mode:$('t_mode').value,
     duration:dur===''?null:Number(dur),routeUrl:url,notes:$('t_notes').value,
     manualStart:true,needsReview:false};
+  const rows=[...activities];
+  const positionChanged=a.date!==updated.date||a.start!==updated.start;
   if(isNew){
-    Object.assign(a,updated);
-    const ix=activities.findIndex(x=>x.id===lr15TravelDraft.afterId);
+    const ix=rows.findIndex(x=>x.id===lr15TravelDraft.afterId);
     if(ix<0)return alert('삽입 위치를 찾을 수 없어요.');
-    activities.splice(ix+1,0,a);
-  }else Object.assign(a,updated);
-  for(const p of staged){const neighbor=activities.find(x=>x.id===p.id);if(neighbor)neighbor.place=p.value;}
+    if(rows[ix].date===updated.date&&!positionChanged){
+      rows.splice(ix+1,0,updated);
+    }else placeCardByStart(rows,updated);
+  }else{
+    rows[rows.indexOf(a)]=updated;
+    if(positionChanged)placeCardByStart(rows,updated);
+  }
+  const newPair=lr13Adjacent(updated.id,rows);
+  if(staged.some(p=>(p.side==='from'?newPair.prev:newPair.next)?.id!==p.id)){
+    lr29PendingPlaces={};lr28RefreshWarning();
+    return alert('시간 변경으로 앞뒤 Activity가 달라졌어요. 이동 카드를 먼저 저장한 뒤 장소를 적용해 주세요.');
+  }
+  if(staged.length&&!confirm('이동 카드와 함께 '+staged.length+'개 Activity의 장소도 변경할까요?'))return;
+  activities=rows;
+  for(const p of staged)activities.find(x=>x.id===p.id).place=p.value;
   lr15TravelDraft=null;lr28WarningContext=null;lr29PendingPlaces={};
-  lr15AdjustAfterTravel(a);
-  date=a.date;save();closeSheet();render();
+  date=updated.date;
+  updateDayConflicts(date,updated,isNew||positionChanged||a.duration!==updated.duration);
+  if(a.date!==date)updateDayConflicts(a.date);
+  save();closeSheet();render();
 }
 function lr13DeleteTravel(id){
   const a=activities.find(x=>x.id===id);if(!a)return;
   if(!confirm('이 이동 카드를 삭제할까요?\n앞뒤 Activity는 유지됩니다.'))return;
   activities=activities.filter(x=>x.id!==id);
+  updateDayConflicts(a.date);
   lr15TravelDraft=null;save();closeSheet();render();
 }
-function lr15Minutes(value){return /^\d{2}:\d{2}$/.test(value||'')?toM(value):null}
+function lr15Minutes(value){return /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value||'')?toM(value):null}
 function lr15Gap(prev,next){
   const start=lr15Minutes(prev?.start),end=lr15Minutes(next?.start);
   if(start===null||end===null||prev.duration===null||prev.duration===undefined||prev.duration==='')return null;
@@ -752,25 +782,13 @@ function lr15Gap(prev,next){
   if(!Number.isFinite(duration))return null;
   return end-start-duration;
 }
-function lr15AdjustAfterTravel(travel){
-  const arr=activities.filter(x=>x.date===travel.date),idx=arr.findIndex(x=>x.id===travel.id);
-  if(idx<0)return;
-  for(let i=idx+1;i<arr.length;i++){
-    const prev=arr[i-1],cur=arr[i],gap=lr15Gap(prev,cur);
-    if(gap===null)break;
-    if(gap>=0){cur.conflict=false;cur.lateBy=0;break;}
-    if(cur.fixed){cur.conflict=true;cur.lateBy=-gap;break;}
-    const end=lr15Minutes(prev.start)+Number(prev.duration);
-    if(end>=1440){cur.conflict=true;cur.lateBy=-gap;break;}
-    cur.start=fmt(end).split(' ')[0];cur.conflict=false;cur.lateBy=0;
-  }
-}
 function lr13Move(id,targetId){
   const source=activities.find(x=>x.id===id),target=activities.find(x=>x.id===targetId);
   if(!source||!target||source.date!==target.date||id===targetId)return;
   const original=JSON.stringify(activities);
   const ix=activities.findIndex(x=>x.id===id);activities.splice(ix,1);
   const pos=activities.findIndex(x=>x.id===targetId);activities.splice(pos,0,source);
+  updateDayConflicts(source.date);
   if(!confirmConflicts(original))return;
   render();
 }
@@ -779,6 +797,7 @@ move=function(id,dir){
   if(!next)return;
   const before=JSON.stringify(activities),src=activities.findIndex(x=>x.id===id),dst=activities.findIndex(x=>x.id===next.id);
   [activities[src],activities[dst]]=[activities[dst],activities[src]];
+  updateDayConflicts(date);
   if(!confirmConflicts(before))return;
   render();
 };
@@ -850,7 +869,7 @@ function lr14Reorder(id,targetId,after){
   activities.splice(oldIndex,1);
   const newIndex=activities.findIndex(a=>a.id===targetId)+(after?1:0);
   activities.splice(newIndex,0,source);
-  recalc();
+  updateDayConflicts(date);
   if(!confirmConflicts(before))return;
   render();
 }
@@ -1015,7 +1034,8 @@ function lr13Export(){
 }
 exportHtml=lr13Export;
 lr13EnsureMigration();
-
+for(const day of new Set(activities.map(a=>a.date)))updateDayConflicts(day);
+save();
 render();
 
 // v1.1.22: independent booking records; never mutates the existing itinerary structure.
@@ -1113,6 +1133,7 @@ function lr144ApplyBackup(obj){
   if(!found||found.start!==t.start||found.duration!==t.duration||found.from!==t.from||found.to!==t.to||found.routeUrl!==t.routeUrl)throw Error('이동 카드 원본 보존 검증 실패: '+t.id);
  }
  activities=converted;cats=obj.cats;
+ for(const day of new Set(activities.map(a=>a.date)))updateDayConflicts(day);
  if(Array.isArray(obj.bookings))bookings=obj.bookings;
  if(obj.bookingSettings)bookingSettings=obj.bookingSettings;
  localStorage.setItem(LR13_KEY,'1');localStorage.setItem('lr_migrated_113','1');
