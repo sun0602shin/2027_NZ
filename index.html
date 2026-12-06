@@ -1001,6 +1001,9 @@ function exportHtml(){
   const sections=dates.map(d=>{
     const cards=activities.filter(a=>a.date===d&&(full||!lr13IsTravel(a))).map(a=>{
       const travel=lr13IsTravel(a);
+      const category=travel?'이동':exportPlaceName(a.category)||'기타';
+      const color=cat(category).bg;
+      const background=/^#[0-9a-f]{6}$/i.test(color)?color:'#eef1f5';
       const name=exportPlaceName(a.name)||(travel?'이동':'Activity');
       const place=exportPlaceName(a.place);
       const from=exportPlaceName(a.from);
@@ -1025,20 +1028,57 @@ function exportHtml(){
           href='https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin:from,destination:to,travelmode});
         }
       }
-      return `<article${travel?' class="travel"':''}><small>${time}</small><h3>${travel?'🚙 ':''}${esc(name)}</h3><p>${esc(location)}</p>${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''}</article>`;
+      return `<div class="entry">
+        <div class="rail" aria-hidden="true"><span class="circle" style="background:${background}">${simpleIcon(category)}</span></div>
+        <article class="card${travel?' travel':''}">
+          <div class="meta"><span>${time}</span><span>${esc(category)}</span></div>
+          <h3>${esc(name)}</h3>
+          <p class="desc">${esc(location)}</p>
+          ${href?`<a class="map-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''}
+        </article>
+      </div>`;
     }).join('');
-    return `<section id="day-${esc(d)}"><h2>${esc(d)}</h2>${cards||'<p>공유할 일정이 없습니다.</p>'}</section>`;
+    return `<section id="day-${esc(d)}"><h2>${esc(d)}</h2><div class="entries">${cards||'<p class="desc">공유할 일정이 없습니다.</p>'}</div></section>`;
   }).join('');
-  const dayLinks=all?'<nav aria-label="날짜 바로가기">'+dates.map(d=>`<a href="#day-${esc(d)}">${esc(d.slice(5).replace('-','/'))}</a>`).join('')+'</nav>':'';
+  const dayLinks=all&&dates.length?`<nav class="days" aria-label="날짜 바로가기">${dates.map(d=>{
+    const [year,month,day]=String(d).split('-');
+    return `<a class="day" href="#day-${esc(d)}" aria-label="${esc(d)}"><span>${esc(Number(month)||month)}월</span><b>${esc(Number(day)||day||year)}</b></a>`;
+  }).join('')}</nav>`:'';
   const doc=`<!doctype html>
 <html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Little Routes · 여행 일정표</title>
 <style>
-body{margin:0;background:#f7f9fc;color:#243044;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;background:#fff;padding:24px;min-height:100vh}
-nav{display:flex;flex-wrap:wrap;gap:8px}nav a{background:#edf3ff;border-radius:8px;padding:6px 10px}section{margin:28px 0}
-article{border:1px solid #dfe7f0;border-radius:12px;padding:14px;margin:10px 0;overflow-wrap:anywhere}article.travel{background:#eef5fc}
-h3{font-size:16px;margin:5px 0}p,small{color:#4e5d73}article p{margin:5px 0}a{color:#24589c}
-@media print{nav{display:none}article{break-inside:avoid}}
-</style></head><body><main><h1>뉴질랜드 여행 일정표</h1><p>읽기 전용 · 시간은 뉴질랜드 현지 기준</p>${dayLinks}${sections||'<p>공유할 일정이 없습니다.</p>'}</main></body></html>`;
+:root{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#243044;background:#f6f8fb}
+*{box-sizing:border-box}
+body{margin:0}
+.app{max-width:680px;min-height:100vh;margin:auto;background:#fff;padding:20px 18px 32px}
+header{margin-bottom:16px}
+.eyebrow{font-size:10px;letter-spacing:2px;color:#596b82;font-weight:700}
+h1{font-size:23px;letter-spacing:-.8px;margin:5px 0}
+.subtitle,.desc{font-size:12px;color:#566780}
+.subtitle{margin:0}
+.days{position:sticky;top:0;z-index:1;display:flex;gap:8px;overflow:auto;background:#fff;padding:10px 0 12px;scrollbar-width:thin}
+.day{flex:0 0 61px;text-align:center;border-radius:13px;padding:9px 5px;background:#edf3fd;color:#315991;text-decoration:none;font-size:12px}
+.day b{display:block;font-size:18px;margin-top:3px}
+a:focus-visible{outline:2px solid #3763b5;outline-offset:2px}
+section{margin-top:22px;scroll-margin-top:100px}
+h2{font-size:17px;margin:0 0 14px}
+.entry{display:flex;gap:10px;align-items:stretch}
+.rail{width:42px;flex:none;display:flex;flex-direction:column;align-items:center}
+.rail::after{content:'';width:2px;flex:1;background:#e7eaf0}
+.entry:last-child .rail::after{display:none}
+.circle{width:38px;height:38px;flex:none;display:grid;place-items:center;border-radius:50%;color:#34465f}
+.miniicon{width:20px;height:20px}
+.card{flex:1;min-width:0;overflow-wrap:anywhere;border:1px solid #e8ebf0;border-radius:13px;padding:13px;margin-bottom:10px;background:#fff}
+.card.travel{background:#eef5fc;border-color:#d7e6f5}
+.meta{display:flex;justify-content:space-between;gap:8px;font-size:11px;color:#566780;font-variant-numeric:tabular-nums}
+h3{font-size:15px;margin:8px 0 5px}
+.desc{margin:0;line-height:1.5}
+.map-link{display:inline-block;margin-top:10px;padding:8px 10px;border-radius:9px;background:#e5edfa;color:#2b548a;font-size:12px;font-weight:700;text-decoration:none}
+.map-link:hover{text-decoration:underline}
+@media print{.days{display:none}.app{padding:0}.entry{break-inside:avoid}}
+</style></head><body><main class="app">
+<header><div class="eyebrow">LITTLE ROUTES · TRAVEL PLANNER</div><h1>New Zealand 2027</h1><p class="subtitle">읽기 전용 여행 일정표 · 뉴질랜드 현지 시각</p></header>
+${dayLinks}${sections||'<p class="desc">공유할 일정이 없습니다.</p>'}</main></body></html>`;
   const url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'}));
   const link=document.createElement('a');
   link.href=url;
