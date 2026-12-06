@@ -30,7 +30,7 @@
 .leg-summary{display:flex;align-items:center;gap:8px;background:#f5f8fc;border-radius:12px;padding:12px;margin:9px 0}.leg-summary .loc{flex:1;min-width:0}.leg-summary .loc b{display:block;font-size:12px;overflow-wrap:anywhere}.leg-summary .loc small{font-size:10px;color:#8391a2}.leg-summary .arrow{flex:none;color:#7b8ea4}.leg-top.compact{margin:10px 0 0;padding:12px}.leg-none-choice.compact{margin:9px 0 12px;padding:12px;border-radius:12px;background:#f5f9ff;border:1px solid #e1eafa}.leg-none-choice.compact b{display:block;font-size:13px;margin-bottom:8px}.leg-none-choice.compact label{display:flex;align-items:center;gap:8px;padding:8px 0;font-size:13px;margin:0}.leg-none-choice.compact input{width:19px;height:19px;flex:none}.leg-none-choice.compact small{font-size:11px;color:#73849a}.leg-mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.leg-mode-grid>div{min-width:0}.leg-mode-grid #leg_mode{height:50px!important;min-height:50px!important}.leg-mode-grid #leg_duration{min-height:50px}.leg-place-details{margin:12px 0}.leg-place-details summary{cursor:pointer;color:#42658d;font-size:13px;font-weight:700;padding:11px;background:#f4f7fb;border-radius:10px}.leg-place-details[open] summary{margin-bottom:12px}.leg-place-details .leg-place{margin:12px 0}
 /* v1.1.22 */.leg-route-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.leg-route-pair>div{min-width:0}.leg-route-pair input{width:100%;box-sizing:border-box;font-size:14px}.route-journey-summary{background:#f3f7fd;border:1px solid #e0eafa;border-radius:12px;padding:13px;margin:8px 0 13px;font-size:13px}.route-journey-summary small{display:block;color:#71829a;margin-top:6px}.journey-route{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;font-size:12px}.journey-route span:first-child,.journey-route span:last-child{flex:1}.journey-route span:last-child{text-align:right}@media(max-width:380px){.leg-route-pair{grid-template-columns:1fr}}
 
-.lr13-travel{background:#eef5fc;border-color:#d7e6f5}.lr13-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.lr13-actions button{border:0;border-radius:9px;background:#edf3fc;color:#38629a;padding:9px 11px;font-size:12px;font-weight:700}.lr13-handle{touch-action:none;user-select:none;-webkit-user-select:none;background:#e6edf7;padding:10px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:grab}.lr13-controls{align-items:center;margin-top:12px}.lr13-over{outline:2px dashed #5385be}
+.lr13-travel{background:#eef5fc;border-color:#d7e6f5}.travel-places{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 8px;margin:7px 0 0;font-size:12px;line-height:1.5;color:#566780}.travel-places span{overflow-wrap:anywhere}.travel-card-open{display:block;width:100%;padding:0;border:0;background:none;text-align:left;font:inherit}.lr13-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.lr13-actions button{border:0;border-radius:9px;background:#edf3fc;color:#38629a;padding:9px 11px;font-size:12px;font-weight:700}.lr13-handle{touch-action:none;user-select:none;-webkit-user-select:none;background:#e6edf7;padding:10px 12px;border-radius:9px;font-size:13px;font-weight:700;cursor:grab}.lr13-controls{align-items:center;margin-top:12px}.lr13-over{outline:2px dashed #5385be}
 
 .booking-summary{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}.booking-summary>div{padding:12px 8px;background:#f1f6fc;border-radius:12px;text-align:center}.booking-summary b{font-size:22px;display:block}.booking-card{padding:14px;border:1px solid #e1e7f0;border-radius:13px;margin:9px 0;background:white}.booking-card .muted{font-size:12px;margin:5px 0}.booking-grid{display:grid;grid-template-columns:1fr 1fr;gap:9px}.booking-field{display:block;font-size:12px;color:#55667d;margin:8px 0}.booking-field input,.booking-field select,.booking-field textarea{display:block;width:100%;margin-top:5px;box-sizing:border-box}.booking-row{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.booking-row button{margin:3px 0}.booking-pill{font-size:11px;background:#edf3fa;border-radius:10px;padding:3px 7px}.booking-pay{background:#f5f8fc;padding:10px;border-radius:10px;margin:8px 0}.booking-attachment{padding:9px;border:1px solid #e1e7f0;border-radius:9px;margin:5px 0}.booking-note{font-size:12px;color:#718096}.booking-card button,.booking-row button{cursor:pointer}@media(max-width:370px){.booking-grid{grid-template-columns:1fr}}
 
@@ -856,10 +856,13 @@ function lr137TimeLabel(a){
  const day=finish>=1440?' +'+Math.floor(finish/1440)+'일':'';
  return esc(start)+'–'+esc(end)+day+' ('+mins+'분)';
 }
+function travelPlaces(from,to){
+  return `<span class="travel-places"><b>From</b><span>${esc(from||'미정')}</span><b>To</b><span>${esc(to||'미정')}</span></span>`;
+}
 function lr13Card(a,i,len){
   const isTravel=lr13IsTravel(a),category=isTravel?'이동':a.category;
   const c=cat(category),name=esc(a.name||'이동하기');
-  const body=isTravel?`<div class="desc">${esc(a.from||'출발지 미정')} → ${esc(a.to||'도착지 미정')}</div>`
+  const body=isTravel?travelPlaces(a.from,a.to)
     :`<div class="desc">${esc(category)} · ${esc(a.place||'장소 미지정')}</div>`;
   const lr28CardIssues=isTravel?lr28Issues(a,false,a.from||'',a.to||''):[];
   const onclick=isTravel?`lr13EditTravel('${a.id}')`:`openItem('${a.id}')`;
@@ -869,7 +872,8 @@ function lr13Card(a,i,len){
   ${lr28CardIssues.length?`<div class="lr28-card-warning">⚠ 이동 장소 확인 필요 (${lr28CardIssues.map(x=>x.side==='from'?'출발지':'도착지').join('·')})</div>`:''}
   <div class="meta"><span>${lr137TimeLabel(a)} ${a.fixed?'🔒':''} ${a.conflict?'⚠ '+a.lateBy+'분 충돌':''}</span>
   ${edit?`<div class="lr14-toolbar"><button class="lr14-handle" type="button" aria-label="끌어서 순서 변경" onpointerdown="lr14Start(event,'${a.id}')" onpointermove="lr14Move(event)" onpointerup="lr14Finish(event)" onpointercancel="lr14Cancel(event)" onlostpointercapture="lr14Cancel(event)">⠿</button><button type="button" onclick="move('${a.id}',-1)" ${i===0?'disabled':''} aria-label="위로 이동">↑</button><button type="button" onclick="move('${a.id}',1)" ${i===len-1?'disabled':''} aria-label="아래로 이동">↓</button></div>`:(isTravel?'':`<input class="check" type="checkbox" ${a.done?'checked':''} onchange="mark('${a.id}',this.checked)">`)}</div>
-  <div onclick="if(!edit){${onclick}}" style="cursor:pointer"><div class="name">${isTravel?'🚙 ':''}${name}<span style="float:right;color:#b2bbc6">›</span></div>${body}</div>
+  ${isTravel?(edit?body:`<button type="button" class="travel-card-open" onclick="${onclick}">${body}</button>`)
+    :`<div onclick="if(!edit){${onclick}}" style="cursor:pointer"><div class="name">${name}<span style="float:right;color:#b2bbc6">›</span></div>${body}</div>`}
   ${edit?'':`<div class="lr13-actions">${!isTravel?`<button onclick="lr13AddTravel('${a.id}')">＋ 이동하기 추가</button><button onclick="addActivity('${a.id}')">＋ Activity 추가</button>`:''}</div>`}
   </div></div>`;
 }
@@ -1015,12 +1019,9 @@ function exportHtml(){
       const samePlace=travel&&hasDuration&&Number(a.duration)===0;
       let href=exportMapLink(a.placeUrl)||exportMapLink(a.place)||mapPlace(place);
       let label='Google Maps 장소 보기';
-      let location=place||'장소 미정';
       if(samePlace){
-        location=to||from||'장소 미정';
         href=exportMapLink(a.to)||exportMapLink(a.from)||mapPlace(to||from);
       }else if(travel){
-        location=(from||'출발지 미정')+' → '+(to||'도착지 미정');
         label='Google Maps 길찾기';
         href=exportMapLink(a.routeUrl);
         if(!href&&from&&to){
@@ -1032,8 +1033,7 @@ function exportHtml(){
         <div class="rail" aria-hidden="true"><span class="circle" style="background:${background}">${simpleIcon(category)}</span></div>
         <article class="card${travel?' travel':''}">
           <div class="meta"><span>${time}</span><span>${esc(category)}</span></div>
-          <h3>${esc(name)}</h3>
-          <p class="desc">${esc(location)}</p>
+          ${travel?travelPlaces(from,to):`<h3>${esc(name)}</h3><p class="desc">${esc(place||'장소 미정')}</p>`}
           ${href?`<a class="map-link" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''}
         </article>
       </div>`;
@@ -1074,6 +1074,7 @@ h2{font-size:17px;margin:0 0 14px}
 h3{font-size:15px;margin:8px 0 5px}
 .desc{margin:0;line-height:1.5}
 .map-link{display:inline-block;margin-top:10px;padding:8px 10px;border-radius:9px;background:#e5edfa;color:#2b548a;font-size:12px;font-weight:700;text-decoration:none}
+.travel-places{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:3px 8px;margin:7px 0 0;font-size:12px;line-height:1.5;color:#566780}.travel-places span{overflow-wrap:anywhere}
 .map-link:hover{text-decoration:underline}
 @media print{.days{display:none}.app{padding:0}.entry{break-inside:avoid}}
 </style></head><body><main class="app">
