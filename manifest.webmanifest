@@ -1,1 +1,22 @@
-{"name": "Little Routes", "short_name": "Little Routes", "start_url": "./", "display": "standalone", "background_color": "#f8fafc", "theme_color": "#f8fafc", "icons": []}
+{
+  "name": "Little Routes",
+  "short_name": "Little Routes",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#f8fafc",
+  "icons": [
+    {
+      "src": "./nz-2027-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./nz-2027-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
