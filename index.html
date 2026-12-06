@@ -420,37 +420,7 @@ function saveItem(id,isnew){
  if(routeReturnId){const back=routeReturnId;routeReturnId=null;openLeg(back)}
 }
 function removeItem(id){if(!confirm('이 일정을 삭제할까요?'))return;activities=activities.filter(a=>a.id!==id);updateDayConflicts(date);save();closeSheet();render()}function openRouteMap(id){let a=activities.find(x=>x.id===id),idx=activities.indexOf(a),prev=activities.slice(0,idx).reverse().find(x=>x.date===a.date&&x.place);let origin=prev?.place||'',destination=a.place||'';if(!origin||!destination)return alert('앞뒤 Activity에 장소를 입력하면 경로를 확인할 수 있어요.');window.open('https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(origin)+'&destination='+encodeURIComponent(destination)+'&travelmode=driving','_blank')}
-function openExport(){openSheet(`<div class="sheethead"><h2>일정 HTML 내보내기</h2><button class="close" onclick="closeSheet()">✕</button></div><p class="muted">가족·동행자에게 공유할 읽기 전용 일정표를 만들어요. 예약번호·바우처·이메일 링크는 포함하지 않습니다.</p><label>공유 범위</label><label class="exportopt"><input type="radio" name="export_scope" value="day" checked> 현재 날짜만</label><label class="exportopt"><input type="radio" name="export_scope" value="all"> 전체 여행</label><label>보기 방식</label><label class="exportopt"><input type="radio" name="export_detail" value="full" checked> 상세 보기 (이동 Route·지도 포함)</label><label class="exportopt"><input type="radio" name="export_detail" value="simple"> 간단 보기 (Activity 중심)</label><label class="exportopt"><input type="checkbox" id="export_notes"> Activity 및 이동 메모 포함</label><div class="actions"><button class="soft" onclick="closeSheet()">취소</button><button class="primary" onclick="exportHtml()">HTML 파일 생성</button></div>`)}
-function exportHtml(){
- const scope=document.querySelector('input[name="export_scope"]:checked').value;
- const detail=document.querySelector('input[name="export_detail"]:checked').value;
- const notes=$('export_notes').checked;
- const dates=scope==='all'?[...new Set(activities.map(a=>a.date))].sort():[date];
- const e=esc;
- const maps=(p)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p+', New Zealand');
- const directions=(p,q)=>'https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(p+', New Zealand')+'&destination='+encodeURIComponent(q+', New Zealand')+'&travelmode=driving';
- let content='';
- for(const d of dates){const arr=activities.filter(a=>a.date===d&&!a.route&&a.category!=='이동');const display=new Date(d+'T12:00:00').toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric',weekday:'long'});
- content+='<section class="day" id="day-'+e(d)+'" data-date="'+e(d)+'"><h2>'+e(display)+'</h2>';
- if(!arr.length)content+='<p class="sub">일정이 없습니다.</p>';
- arr.forEach((a,i)=>{
-  if(i&&detail==='full'){
-   const prev=arr[i-1],leg=legBetween(prev,a),p=prev.place||'',q=a.place||'';
-   const zeroTravel=leg.noTravel||leg.duration===0;
-   const onePlace=q||p;
-   const link=zeroTravel?(onePlace?'<a href="'+e(maps(onePlace))+'" target="_blank" rel="noopener">Google Maps 장소 열기 ↗</a>':'<span class="sub">장소 미입력</span>'):(p&&q?'<a href="'+e(directions(p,q))+'" target="_blank" rel="noopener">Google Maps 길찾기 ↗</a>':'<span class="sub">출발지 또는 도착지 미입력</span>');
-   const legTitle=zeroTravel?e(onePlace||a.name):e(p||prev.name)+' → '+e(q||a.name);
-   const legDescription=zeroTravel?'이동시간 없음 · 0분':'자동차 · '+(leg.duration===null?'이동시간 미입력':leg.duration+'분')+' · 거리 미입력';
-   content+='<div class="route"><div class="routebadge">'+(zeroTravel?'📍 장소':'↳ 이동')+'</div><div><b>'+legTitle+'</b><div class="sub">'+legDescription+'</div>'+link+(notes&&leg.notes?'<p class="note">'+e(leg.notes)+'</p>':'')+'</div></div>';
-  }
-  const catname=e(a.category||'기타');
-  content+='<article class="activity"><div class="time">'+e(a.start||'시간 미정')+'</div><div class="info"><div class="type">'+catname+(a.fixed?' · 예약시간 고정':'')+'</div><h3>'+e(a.name)+'</h3><div class="sub">'+(Number(a.duration)||0)+'분'+(a.place?' · '+e(a.place):'')+'</div>'+(a.place?'<a href="'+e(maps(a.place))+'" target="_blank" rel="noopener">장소 지도 ↗</a>':'')+(notes&&a.notes?'<p class="note">'+e(a.notes)+'</p>':'')+(a.conflict?'<p class="warning">⚠ 예약시간 충돌 · 예상 '+(Number(a.lateBy)||0)+'분 지연</p>':'')+'</div></article>';
- });content+='</section>';
- }
- const tabHtml=scope==='all'?'<nav class="date-tabs">'+dates.map(d=>'<a class="date-tab" href="#day-'+e(d)+'">'+e(d.slice(5).replace('-', '/'))+'</a>').join('')+'</nav>':'';
- const html='<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Little Routes · 공유 일정표</title><style>*{box-sizing:border-box}body{font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#f6f8fb;color:#25334a;margin:0}main{max-width:680px;margin:auto;background:white;min-height:100vh;padding:28px 22px 50px}header{border-bottom:1px solid #e5eaf0;padding-bottom:16px}header small{letter-spacing:2px;color:#8a95a5}h1{font-size:25px;margin:7px 0}h2{font-size:20px;margin:28px 0 20px}.day{page-break-inside:avoid;margin-bottom:34px;scroll-margin-top:75px}.activity{display:flex;gap:16px;border-left:2px solid #dce5f1;padding:0 0 25px 18px}.time{min-width:48px;color:#63748c;font-weight:700;font-size:13px}.info{flex:1}.type{font-size:11px;color:#5e7aa5;font-weight:700}.info h3{font-size:16px;margin:5px 0 7px}.sub{color:#738195;font-size:12px;line-height:1.6}a{display:inline-block;color:#356ab3;font-size:12px;text-decoration:none;margin-top:7px}.route{display:flex;gap:15px;background:#f1f5f9;border-radius:13px;padding:13px;margin:0 0 20px 22px;font-size:12px}.routebadge{white-space:nowrap;color:#617993;font-weight:700}.route b{font-size:12px}.note{font-size:12px;color:#667489;white-space:pre-wrap}.warning{font-size:12px;color:#ad2d2d;font-weight:700}footer{color:#9ba7b7;font-size:11px;border-top:1px solid #e5eaf0;padding-top:16px}@media print{body{background:white}main{padding:12px}a{color:#333}}.date-tabs{display:flex;gap:7px;overflow-x:auto;position:sticky;top:0;background:white;padding:12px 0;z-index:3}.date-tab{flex:none;border:1px solid #dce5f1;border-radius:10px;background:#f5f7fa;padding:10px 13px;color:#52647e}.date-tab:focus,.date-tab:hover{background:#4779d6;color:white}@media print{.date-tabs{display:none}}</style></head><body><main><header><small>LITTLE ROUTES · NEW ZEALAND</small><h1>여행 일정표</h1><div class="sub">공유용 스냅샷 · 생성 '+e(new Date().toLocaleString('ko-KR'))+'</div></header>'+tabHtml+content+'<footer>Generated with Little Routes · 이 파일은 읽기 전용입니다. 지도 링크는 인터넷 연결이 필요합니다.</footer></main></body></html>';
- const blob=new Blob([html],{type:'text/html;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='Little_Routes_'+(scope==='day'?date:'2027_NZ_All')+'.html';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);closeSheet();
-}
+function openExport(){openSheet(`<div class="sheethead"><h2>일정 HTML 내보내기</h2><button class="close" onclick="closeSheet()">✕</button></div><p class="muted">가족·동행자에게 보낼 HTML 파일을 내려받습니다. 예약 정보와 메모는 포함되지 않습니다.</p><label>공유 범위</label><label class="exportopt"><input type="radio" name="export_scope" value="day" checked> 현재 날짜만</label><label class="exportopt"><input type="radio" name="export_scope" value="all"> 전체 여행</label><label>보기 방식</label><label class="exportopt"><input type="radio" name="export_detail" value="full" checked> 상세 보기 (이동 Route·지도 포함)</label><label class="exportopt"><input type="radio" name="export_detail" value="simple"> 간단 보기 (Activity 중심)</label><div class="actions"><button class="soft" onclick="closeSheet()">취소</button><button class="primary" onclick="exportHtml()">HTML 파일 생성</button></div>`)}
 // v1.1.22: city-level itinerary overview. Never changes Activity or booking data.
 const NZ_CITIES=[
  ['Christchurch',-43.5321,172.6362,/christchurch|크라이스트처치/i],
@@ -1006,33 +976,77 @@ restoreAll=async function(event){
   }catch(e){alert('복원 실패: '+e.message)}
   finally{event.target.value=''}
 };
-function lr13Export(){
-  const scope=document.querySelector('input[name="export_scope"]:checked')?.value||'day';
-  const notes=$('export_notes')?.checked;
-  const dates=scope==='all'?[...new Set(activities.map(a=>a.date))].sort():[date];
-  const mapPlace=p=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(p+', New Zealand');
-  const mapRoute=a=>a.routeUrl||('https://www.google.com/maps/dir/?api=1&origin='+encodeURIComponent(a.from||'')+'&destination='+encodeURIComponent(a.to||'')+'&travelmode='+encodeURIComponent(a.mode||'driving'));
-  let sections='';
-  for(const d of dates){
-    sections+=`<section><h2>${esc(d)}</h2>`;
-    for(const a of activities.filter(x=>x.date===d)){
-      if(lr13IsTravel(a)){
-        const zero=a.duration===0;
-        const place=a.to||a.from||'';
-        const href=zero?mapPlace(place):mapRoute(a);
-        sections+=`<article class="travel"><b>🚙 ${esc(a.name||'이동하기')}</b><p>${zero?esc(place||'장소 미정'):esc((a.from||'출발 미정')+' → '+(a.to||'도착 미정'))} · ${a.duration==null?'시간 미입력':a.duration+'분'}</p>${(zero?!!place:!!(a.routeUrl||(a.from&&a.to)))?`<a href="${esc(href)}" target="_blank" rel="noopener">${zero?'Google Maps 장소 열기':'Google Maps 길찾기'} ↗</a>`:''}${notes&&a.notes?`<p>${esc(a.notes)}</p>`:''}</article>`;
-      }else{
-        sections+=`<article><small>${esc(a.start||'')}</small><b>${esc(a.name)}</b><p>${esc(a.place||'장소 미지정')} · ${Number(a.duration)||0}분</p>${a.place?`<a href="${esc(a.placeUrl||mapPlace(a.place))}" target="_blank" rel="noopener">장소 지도 ↗</a>`:''}${notes&&a.notes?`<p>${esc(a.notes)}</p>`:''}</article>`;
-      }
-    }
-    sections+='</section>';
-  }
-  const doc=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Little Routes 일정</title><style>body{font-family:-apple-system,BlinkMacSystemFont,sans-serif;background:#f7f9fc;color:#243044;margin:0}main{max-width:680px;margin:auto;background:white;padding:24px;min-height:100vh}section{margin:30px 0}article{border:1px solid #e4eaf2;border-radius:12px;padding:14px;margin:10px 0}article.travel{background:#eef5fc}article b{display:block;margin:6px 0}article p,small{color:#718094;font-size:13px}a{color:#3167ad;font-size:13px}</style></head><body><main><h1>Little Routes · 여행 일정표</h1><p>공유용 · 예약번호와 첨부파일 제외</p>${sections}</main></body></html>`;
-  const u=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'})),a=document.createElement('a');
-  a.href=u;a.download='Little_Routes_'+(scope==='all'?'2027_NZ_All':date)+'.html';a.click();
-  setTimeout(()=>URL.revokeObjectURL(u),30000);closeSheet();
+function exportMapLink(value){
+  try{
+    const url=new URL(value);
+    if(url.protocol!=='https:'||url.username||url.password||url.port)return '';
+    const host=url.hostname;
+    if((['google.com','www.google.com','google.co.nz','www.google.co.nz'].includes(host)&&/^\/maps(?:\/|$)/.test(url.pathname))||
+      (host==='maps.app.goo.gl'&&url.pathname.length>1)||
+      (host==='goo.gl'&&url.pathname.startsWith('/maps/'))||
+      (['maps.google.com','maps.google.co.nz'].includes(host)&&/^\/(?:$|maps(?:\/|$))/.test(url.pathname)))return url.href;
+  }catch{}
+  return '';
 }
-exportHtml=lr13Export;
+function exportPlaceName(value){
+  return String(value??'').split(/\r?\n/).map(line=>line.trim())
+    .find(line=>line&&!/https?:\/\/|mailto:|[\w.+-]+@[\w.-]+\.[a-z]{2,}/i.test(line))||'';
+}
+function exportHtml(){
+  const all=document.querySelector('input[name="export_scope"]:checked')?.value==='all';
+  const full=document.querySelector('input[name="export_detail"]:checked')?.value!=='simple';
+  const dates=all?[...new Set(activities.map(a=>a.date))].sort():[date];
+  const mapPlace=place=>place?'https://www.google.com/maps/search/?'+new URLSearchParams({api:'1',query:place}):'';
+  const modes=['driving','walking','transit','bicycling'];
+  const sections=dates.map(d=>{
+    const cards=activities.filter(a=>a.date===d&&(full||!lr13IsTravel(a))).map(a=>{
+      const travel=lr13IsTravel(a);
+      const name=exportPlaceName(a.name)||(travel?'이동':'Activity');
+      const place=exportPlaceName(a.place);
+      const from=exportPlaceName(a.from);
+      const to=exportPlaceName(a.to);
+      const hasDuration=a.duration!=null&&String(a.duration).trim()!==''&&Number.isFinite(Number(a.duration))&&Number(a.duration)>=0;
+      const start=lr15Minutes(a.start)===null?'':a.start;
+      const time=start&&hasDuration?lr137TimeLabel({...a,duration:Math.round(Number(a.duration))})
+        :[start||'시작 미정',hasDuration?Number(a.duration)+'분':'소요시간 미정'].join(' · ');
+      const samePlace=travel&&hasDuration&&Number(a.duration)===0;
+      let href=exportMapLink(a.placeUrl)||exportMapLink(a.place)||mapPlace(place);
+      let label='Google Maps 장소 보기';
+      let location=place||'장소 미정';
+      if(samePlace){
+        location=to||from||'장소 미정';
+        href=exportMapLink(a.to)||exportMapLink(a.from)||mapPlace(to||from);
+      }else if(travel){
+        location=(from||'출발지 미정')+' → '+(to||'도착지 미정');
+        label='Google Maps 길찾기';
+        href=exportMapLink(a.routeUrl);
+        if(!href&&from&&to){
+          const travelmode=modes.includes(a.mode)?a.mode:'driving';
+          href='https://www.google.com/maps/dir/?'+new URLSearchParams({api:'1',origin:from,destination:to,travelmode});
+        }
+      }
+      return `<article${travel?' class="travel"':''}><small>${time}</small><h3>${travel?'🚙 ':''}${esc(name)}</h3><p>${esc(location)}</p>${href?`<a href="${esc(href)}" target="_blank" rel="noopener noreferrer">${label} ↗</a>`:''}</article>`;
+    }).join('');
+    return `<section id="day-${esc(d)}"><h2>${esc(d)}</h2>${cards||'<p>공유할 일정이 없습니다.</p>'}</section>`;
+  }).join('');
+  const dayLinks=all?'<nav aria-label="날짜 바로가기">'+dates.map(d=>`<a href="#day-${esc(d)}">${esc(d.slice(5).replace('-','/'))}</a>`).join('')+'</nav>':'';
+  const doc=`<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Little Routes · 여행 일정표</title>
+<style>
+body{margin:0;background:#f7f9fc;color:#243044;font:16px system-ui,sans-serif}main{max-width:680px;margin:auto;background:#fff;padding:24px;min-height:100vh}
+nav{display:flex;flex-wrap:wrap;gap:8px}nav a{background:#edf3ff;border-radius:8px;padding:6px 10px}section{margin:28px 0}
+article{border:1px solid #dfe7f0;border-radius:12px;padding:14px;margin:10px 0;overflow-wrap:anywhere}article.travel{background:#eef5fc}
+h3{font-size:16px;margin:5px 0}p,small{color:#4e5d73}article p{margin:5px 0}a{color:#24589c}
+@media print{nav{display:none}article{break-inside:avoid}}
+</style></head><body><main><h1>뉴질랜드 여행 일정표</h1><p>읽기 전용 · 시간은 뉴질랜드 현지 기준</p>${dayLinks}${sections||'<p>공유할 일정이 없습니다.</p>'}</main></body></html>`;
+  const url=URL.createObjectURL(new Blob([doc],{type:'text/html;charset=utf-8'}));
+  const link=document.createElement('a');
+  link.href=url;
+  link.download='Little_Routes_'+(all?'2027_NZ_All':date)+'.html';
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+  closeSheet();
+}
 lr13EnsureMigration();
 for(const day of new Set(activities.map(a=>a.date)))updateDayConflicts(day);
 save();
