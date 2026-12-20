@@ -133,7 +133,7 @@ async function init(){
   if(!configOk||initialized||working)return;
   working=true;message='';paint();
   try{
-    const ver='https://www.gstatic.com/firebasejs/12.7.0/';
+    const ver='https://www.gstatic.com/firebasejs/13.5.1/';
     const [app,A,D]=await Promise.all([import(ver+'firebase-app.js'),import(ver+'firebase-auth.js'),import(ver+'firebase-firestore.js')]);
     F={...A,...D};const fb=app.initializeApp(config,'little-routes-nz');
     auth=A.getAuth(fb);db=D.getFirestore(fb);
