@@ -1,0 +1,105 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed() { return request.auth != null; }
+  function me() { return request.auth.uid; }
+  function trip(t) { return /databases/$(database)/documents/nzTrips/$(t); }
+  function membership(t,u) { return /databases/$(database)/documents/nzTrips/$(t)/members/$(u); }
+  function state(t) { return /databases/$(database)/documents/nzTrips/$(t)/state/current; }
+  function historyPath(t,v) { return /databases/$(database)/documents/nzTrips/$(t)/history/$(v); }
+  function invitation(t,i) { return /databases/$(database)/documents/nzTrips/$(t)/invites/$(i); }
+  function member(t) { return signed() && exists(membership(t,me())); }
+  function owner(t) { return member(t) && get(membership(t,me())).data.role == 'owner' && get(trip(t)).data.ownerUid == me(); }
+  function editor(t) { return member(t) && get(membership(t,me())).data.role == 'editor'; }
+  function creatingOwner(t) { return signed() && !exists(trip(t)) && getAfter(trip(t)).data.ownerUid == me(); }
+  function emailMatches(d) { return d.email is string && d.email == request.auth.token.email; }
+  function validPayload(p) {
+   return p is map && p.keys().hasOnly(['activityById','activityOrder','bookingById','bookingOrder','cats','bookingSettings','dayMemos'])
+    && p.activityById is map && p.activityOrder is list && p.activityOrder.size() <= 1500
+    && p.activityOrder.size() == p.activityById.size() && p.activityOrder.toSet() == p.activityById.keys().toSet()
+    && p.bookingById is map && p.bookingOrder is list && p.bookingOrder.size() <= 1500
+    && p.bookingOrder.size() == p.bookingById.size() && p.bookingOrder.toSet() == p.bookingById.keys().toSet()
+    && p.cats is list && p.cats.size() > 0 && p.bookingSettings is map && p.dayMemos is map;
+  }
+  function validState(d) {
+   return d.keys().hasOnly(['payload','version','editor','editorEmail','updatedAt'])
+    && d.version is int && d.editor == me() && d.editorEmail == request.auth.token.email
+    && d.updatedAt == request.time && validPayload(d.payload);
+  }
+  match /nzUsers/{uid}/trips/{t} {
+   allow read, delete: if signed() && me() == uid;
+   allow create, update: if signed() && me() == uid && request.resource.data.keys().hasOnly(['name'])
+     && request.resource.data.name is string && request.resource.data.name.size() <= 80
+     && existsAfter(membership(t,uid));
+  }
+  match /nzTrips/{t} {
+   allow get: if member(t);
+   allow list, update, delete: if false;
+   allow create: if signed() && t.matches('^[a-f0-9]{32}$')
+    && request.resource.data.keys().hasOnly(['name','ownerUid','createdAt'])
+    && request.resource.data.ownerUid == me() && request.resource.data.createdAt == request.time
+    && request.resource.data.name is string && request.resource.data.name.size() <= 80
+    && getAfter(membership(t,me())).data.role == 'owner'
+    && getAfter(state(t)).data.version == 1;
+   match /members/{uid} {
+    allow get: if signed() && (me() == uid || owner(t));
+    allow list: if owner(t);
+    allow create: if signed() && me() == uid && emailMatches(request.resource.data)
+      && request.resource.data.joinedAt == request.time
+      && ((creatingOwner(t) && request.resource.data.role == 'owner'
+           && request.resource.data.keys().hasOnly(['role','email','joinedAt']))
+          || (request.resource.data.keys().hasOnly(['role','email','joinedAt','invite'])
+           && request.resource.data.role in ['viewer','editor']
+           && request.resource.data.invite is string && request.resource.data.invite.matches('^[a-f0-9]{32}$')
+           && get(invitation(t,request.resource.data.invite)).data.usedBy == ''
+           && get(invitation(t,request.resource.data.invite)).data.expiresAt > request.time
+           && get(invitation(t,request.resource.data.invite)).data.role == request.resource.data.role
+           && getAfter(invitation(t,request.resource.data.invite)).data.usedBy == uid
+           && getAfter(invitation(t,request.resource.data.invite)).data.usedAt == request.time));
+    allow update: if owner(t) && uid != me() && resource.data.role != 'owner'
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role'])
+      && request.resource.data.role in ['viewer','editor'];
+    allow delete: if owner(t) && uid != me() && resource.data.role != 'owner';
+   }
+   match /invites/{i} {
+    allow get: if signed() && (owner(t) || (resource.data.usedBy == '' && resource.data.expiresAt > request.time));
+    allow list: if owner(t);
+    allow create: if owner(t) && i.matches('^[a-f0-9]{32}$')
+      && request.resource.data.keys().hasOnly(['role','tripName','createdAt','expiresAt','usedBy'])
+      && request.resource.data.role in ['viewer','editor']
+      && request.resource.data.tripName == get(trip(t)).data.name
+      && request.resource.data.createdAt == request.time && request.resource.data.usedBy == ''
+      && request.resource.data.expiresAt is timestamp && request.resource.data.expiresAt > request.time
+      && request.resource.data.expiresAt <= request.time + duration.value(7,'d');
+    allow update: if signed() && resource.data.usedBy == '' && resource.data.expiresAt > request.time
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usedBy','usedAt'])
+      && request.resource.data.usedBy == me() && request.resource.data.usedAt == request.time
+      && !exists(membership(t,me())) && getAfter(membership(t,me())).data.invite == i
+      && getAfter(membership(t,me())).data.role == resource.data.role;
+    allow delete: if owner(t);
+   }
+   match /state/{docId} {
+    allow read: if docId == 'current' && member(t);
+    allow create: if docId == 'current' && creatingOwner(t)
+      && validState(request.resource.data) && request.resource.data.version == 1;
+    allow update: if docId == 'current' && (owner(t) || editor(t))
+      && validState(request.resource.data)
+      && request.resource.data.version == resource.data.version + 1
+      && getAfter(historyPath(t,string(resource.data.version))).data == resource.data
+      && (owner(t) || (
+         request.resource.data.payload.activityById.keys().hasAll(resource.data.payload.activityById.keys())
+         && request.resource.data.payload.bookingById.keys().hasAll(resource.data.payload.bookingById.keys())
+      ));
+    allow delete: if false;
+   }
+   match /history/{v} {
+     allow read: if member(t) && (owner(t) || editor(t));
+     allow create: if (owner(t) || editor(t)) && request.resource.data == get(state(t)).data
+       && getAfter(state(t)).data.version == get(state(t)).data.version + 1
+       && v == string(get(state(t)).data.version);
+     allow update, delete: if false;
+   }
+  }
+  match /{document=**} { allow read, write: if false; }
+ }
+}
